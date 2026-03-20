@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Gilded Cage: Legacy Edition</title>
+    <style>
+        :root {
+            --gold: #d4af37;
+            --velvet: #4b0082;
+            --deep-grey: #1a1a1a;
+            --soft-white: #e0e0e0;
+            --accent-red: #8b0000;
+            --charcoal: #2b2b2b;
+        }
+
+        body {
+            background-color: var(--deep-grey);
+            color: var(--soft-white);
+            font-family: 'Georgia', serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        #game-container {
+            width: 95%;
+            max-width: 1000px;
+            background: linear-gradient(135deg, var(--charcoal) 0%, #111 100%);
+            border: 2px solid var(--gold);
+            padding: 30px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.9);
+            border-radius: 8px;
+        }
+
+        h1, h2, h3 { color: var(--gold); text-align: center; text-transform: uppercase; letter-spacing: 3px; margin-top: 0; }
+        
+        .section { display: none; }
+        .active { display: block; }
+
+        .input-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; color: var(--gold); font-variant: small-caps; }
+        
+        input, select {
+            width: 100%;
+            padding: 12px;
+            background: #222;
+            border: 1px solid var(--gold);
+            color: white;
+            box-sizing: border-box;
+            margin-bottom: 10px;
+        }
+
+        .btn {
+            background: var(--gold);
+            color: #000;
+            padding: 15px 25px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+            display: block;
+            margin: 10px auto;
+            width: 250px;
+            transition: all 0.3s;
+        }
+
+        .btn:hover { background: #fff; box-shadow: 0 0 20px var(--gold); }
+
+        .inventory-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .item-list {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid #444;
+            padding: 15px;
+            border-radius: 4px;
+        }
+
+        .inventory-item {
+            display: flex;
+            justify-content: space-between;
+            background: rgba(255,255,255,0.05);
+            margin: 5px 0;
+            padding: 5px 10px;
+            border-radius: 3px;
+        }
+
+        .delete-btn { color: var(--accent-red); cursor: pointer; font-weight: bold; }
+
+        .task-box {
+            background: rgba(75, 0, 130, 0.2);
+            border-left: 5px solid var(--gold);
+            padding: 25px;
+            font-size: 1.2rem;
+            line-height: 1.6;
+            margin: 20px 0;
+        }
+
+        .timer { font-size: 4rem; text-align: center; color: var(--gold); margin: 20px 0; font-family: monospace; }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--gold);
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        .save-banner {
+            font-size: 0.7rem;
+            text-align: center;
+            color: #888;
+            margin-bottom: 10px;
+        }
+
+        input[type="checkbox"] { width: auto; margin-right: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="save-banner">Progress Auto-Saved to Browser Storage</div>
+
+    <div id="setup-page" class="section active">
+        <h1>The Gilded Cage</h1>
+        <div class="input-group">
+            <label>Player 1</label>
+            <input type="text" id="p1-name" placeholder="Name">
+            <select id="p1-gender">
+                <option value="male">Penis Owner</option>
+                <option value="female">Vulva Owner</option>
+            </select>
+        </div>
+        <div class="input-group">
+            <label>Player 2</label>
+            <input type="text" id="p2-name" placeholder="Name">
+            <select id="p2-gender">
+                <option value="male">Penis Owner</option>
+                <option value="female">Vulva Owner</option>
+            </select>
+        </div>
+        <div class="input-group">
+            <label>Total Rounds</label>
+            <input type="number" id="max-rounds" value="15">
+        </div>
+        <button class="btn" onclick="goToInventory()">Next: Configure Kit</button>
+    </div>
+
+    <div id="inventory-page" class="section">
+        <h2>Your Arsenal</h2>
+        <div id="inventory-container" class="inventory-grid"></div>
+        <button class="btn" onclick="startGame()" style="margin-top: 30px;">Lock Arsenal & Start</button>
+    </div>
+
+    <div id="game-page" class="section">
+        <div class="stats-bar">
+            <div id="round-display">Round: 1</div>
+            <div id="score-display">Scores</div>
+        </div>
+        <div id="role-display" style="text-align: center; color: var(--gold); margin-bottom: 10px;"></div>
+        
+        <div id="master-choice-ui">
+            <h3>Master's Choice</h3>
+            <div id="realm-toggles" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;"></div>
+            <button class="btn" onclick="drawTask()">Draw Task</button>
+        </div>
+
+        <div id="task-ui" style="display:none;">
+            <div class="task-box" id="task-desc"></div>
+            <div class="timer" id="timer-display">00:00</div>
+            <div id="action-controls">
+                <button class="btn" id="start-btn" onclick="startTimer()">Start Timer</button>
+                <div id="resolve-controls" style="display:none; gap: 10px; justify-content: center; margin-top: 15px;">
+                    <button class="btn" onclick="resolveTask(true)" style="background:green; color:white; width: 140px; margin:0;">Success</button>
+                    <button class="btn" onclick="resolveTask(false)" style="background:var(--accent-red); color:white; width: 140px; margin:0;">Failure</button>
+                </div>
+            </div>
+            <button class="btn" style="background:#000; color:red; width: 100%; margin-top: 30px; border: 1px solid red;" onclick="triggerSafeword()">SAFEWORD</button>
+        </div>
+    </div>
+
+    <div id="final-page" class="section">
+        <h1 id="winner-announcement">VICTOR</h1>
+        <h3 style="color:white;">The Ultimate Prize</h3>
+        <div class="task-box" id="grand-prize-desc"></div>
+        <p style="text-align:center; font-weight:bold; color:var(--gold);">Winner: Choose your submissive now. This prize involves an eventual climax for both of you.</p>
+        <button class="btn" onclick="resetGame()">End Session & Save Settings</button>
+    </div>
+</div>
+
+<audio id="snd-whip" src="https://actions.google.com/sounds/v1/foley/whip_crack.ogg"></audio>
+
+<script>
+const catNames = { Impact: "Impact Tools", Sensation: "Sensory Items", Restraints: "Restraints", Gags: "Gags", Blindfolds: "Blindfolds", Toys: "Toys" };
+const realmNames = {
+    shibari: "Art of Cord",
+    escape: "Great Escape",
+    tease: "The Brink",
+    punish: "Justice & Mercy",
+    dare: "The Reckoning",
+    soft: "Languid Lust",
+    sensory: "Overload",
+    inner: "Inner Restraint"
+};
+
+let state = {
+    p1: { name: "", gender: "", score: 0 },
+    p2: { name: "", gender: "", score: 0 },
+    masterIdx: 0,
+    subIdx: 1,
+    currentRound: 1,
+    maxRounds: 15,
+    inventory: {
+        Impact: ["Leather Paddle", "Flogger"],
+        Sensation: ["Ice Cubes", "Warm Wax"],
+        Restraints: ["Rope", "Cuffs"],
+        Gags: ["Ball Gag"],
+        Blindfolds: ["Sleep Mask"],
+        Toys: ["Vibrator"]
+    }
+};
+
+/** LOAD DATA ON STARTUP **/
+window.onload = function() {
+    const saved = localStorage.getItem('cage_legacy_v4');
+    if(saved) {
+        const loaded = JSON.parse(saved);
+        state = {...state, ...loaded};
+        document.getElementById('p1-name').value = state.p1.name;
+        document.getElementById('p1-gender').value = state.p1.gender;
+        document.getElementById('p2-name').value = state.p2.name;
+        document.getElementById('p2-gender').value = state.p2.gender;
+        document.getElementById('max-rounds').value = state.maxRounds;
+    }
+};
+
+function saveAll() {
+    localStorage.setItem('cage_legacy_v4', JSON.stringify(state));
+}
+
+// FIXED: Changed the outer curly braces {} to square brackets []
+const grandPrizes = [
+    { 
+        title: "The Gilded Eternity (Overnight)",
+        text: "The submissive is placed in full-body **[Restraints]** and fitted with **[Blindfolds]**. They are to remain bound until sunrise. The Master will periodically check on them using **[Sensation]**. At dawn, the submissive is released and given an intense session with **[Toys]** until both players reach a synchronised climax." 
+    },
+    { 
+        title: "The Sensory Void",
+        text: "The submissive is bound in total darkness. For 90 minutes, the Master uses **[Sensation]** and **[Impact]** to keep the submissive disoriented. Finally, the submissive is unblindfolded and rewarded with a face-to-face climax under the Master's absolute control." 
+    },
+    { 
+        title: "The Gauntlet of Lust",
+        text: "The submissive is placed in a spread-eagle stasis. The Master uses the entire **[Impact]** arsenal, followed by cooling **[Sensation]**. This cycle repeats. Finally, the Master uses **[Toys]** to bring the submissive to 5 edges before allowing a messy release." 
+    },
+    { 
+        title: "The Master's Furniture",
+        text: "The submissive is bound and fitted with **[Gags]**, used as a footrest or seat for the Master for 2 hours. Afterwards, they are placed on their back and teased with **[Toys]** until they beg for the climax the Master then provides." 
+    },
+    { 
+        title: "The Ice & Fire Marathon",
+        text: "A 60-minute trial alternating between **[Sensation]** (Ice) and **[Sensation]** (Hot Wax). The Master will use oral play to keep the submissive at a constant 'high simmer' without ever peaking, until the final power-climax at the finish." 
+    },
+    { 
+        title: "The Sound of Submission",
+        text: "The submissive is bound and blindfolded. The Master removes the **[Gags]** only to demand erotic confessions. Success leads to **[Toys]**, failure leads to **[Impact]**. This ends in a deep, guided climax." 
+    },
+    { 
+        title: "The Puppet Master",
+        text: "Using a long **[Restraints]** line, the Master controls the submissive's limbs from across the room. After 30 minutes of 'dancing', the submissive is pulled into the Master's lap for a forced-orgasm session." 
+    },
+    { 
+        title: "The Submissive's Vigil (Overnight)",
+        text: "The submissive is bound to the bedposts with **[Restraints]**. The Master will apply a vibration from **[Toys]** on a low, constant setting. In the morning, the session concludes with a high-intensity release." 
+    },
+    { 
+        title: "The Heavy Burden",
+        text: "The submissive is heavily bound and weighted down. They are left in darkness for 1 hour. Upon return, the Master subjects them to a 'Blitz' of **[Impact]** and **[Toys]**, commanding the climax only when the submissive is completely undone." 
+    },
+    { 
+        title: "The Coronation of Flesh",
+        text: "The submissive is bound and sensitized with **[Sensation]** for 1 hour. After the body is fully primed, the Master uses **[Toys]** and oral stimulation, ensuring both players reach climax together." 
+    }
+];
+const taskDatabase = {
+    shibari: [
+        { text: "Master, tie the sub’s wrists to their ankles in a tight hogtie using **[Restraints]**. Apply **[Gags]**.", time: 420 },
+        { text: "Bind the submissive's arms in a box tie. Apply **[Blindfolds]**.", time: 480 },
+        { text: "The Traditional Box: Master, tie the sub's arms in a 'Takate Kote' (box tie) using **[Restraints]**. Use a friction lock at the center of the spine. Success: Submissive must sit perfectly upright with shoulders pulled back.", time: 480 },
+        { text: "The Prayer Binding: Master, bind the sub's hands in a 'prayer' position in front. Use **[Restraints]** to loop from the wrists, over the neck, and back to the waist. Success: Submissive must keep their hands at chin level.", time: 360 },
+        { text: "The Winged Victory: Master, tie the sub's elbows together behind the back. Use **[Restraints]** to create a 'harness' across the chest. Success: Submissive must breathe deeply and rhythmically without the chest line tightening painfully.", time: 420 },
+        { text: "The Crossover Corset: Master, wrap **[Restraints]** around the torso in a diamond pattern. Tighten with every exhale. Success: Submissive must remain standing as a 'statue' while Master admires the pattern.", time: 540 },
+        { text: "The Reverse Prayer: Master, bind the sub's hands behind their back, palms together, fingers pointing up. Success: Submissive must stay in this high-tension stretch without their hands slipping down.", time: 300 },
+        { text: "The Neck-to-Waist Line: Master, tie a collar loop with **[Restraints]** and run the line down to a waist cinch. Success: Submissive must walk in a circle around the Master without the line pulling taut.", time: 240 },
+        { text: "The Triple Diamond: Master, create three distinct diamond shapes on the sub's back using **[Restraints]**. Success: Submissive must count the number of times the rope crosses their spine.", time: 360 },
+        { text: "The Bound Hug: Master, tie the sub's arms so they are hugging themselves tightly. Use **[Restraints]** to lock the wrists to opposite elbows. Success: Submissive must stay 'locked' in this self-embrace.", time: 420 },
+        { text: "The Elbow Lock: Master, bind only the elbows together behind the back, leaving the wrists free. Success: Submissive must use their free hands to serve the Master a drink or object.", time: 300 },
+        { text: "The Shoulder Shrug: Master, tie a heavy coil of **[Restraints]** around the sub's shoulders. Success: Submissive must maintain a shrugging posture to keep the coil from falling to their waist.", time: 180 },
+        { text: "The Mermaid Tail: Master, bind the sub's legs together from ankles to mid-thigh using a continuous spiral of **[Restraints]**. Success: Submissive must hop 5 times without losing balance.", time: 300 },
+        { text: "The Lotus Lock: Master, tie the sub in a cross-legged position. Use **[Restraints]** to bind the feet to the opposite thighs. Success: Submissive must meditate in silence.", time: 600 },
+        { text: "The High Kneel: Master, tie the sub's ankles to their own glutes while they are kneeling. Success: Submissive must remain upright on their knees, hands behind head.", time: 420 },
+        { text: "The Single Leg Suspension: Master, tie one leg in a 'Karada' (body) wrap and lift the foot 6 inches off the floor using **[Restraints]**. Success: Submissive must balance on one leg.", time: 240 },
+        { text: "The Ankle-to-Groin: Master, tie a line from the sub's bound ankles through the crotch to a neck collar. Success: Submissive must walk with 'mincing' steps as the line dictates.", time: 360 },
+        { text: "The Spread-Eagle Floor: Master, tie the sub's limbs to four heavy points (or furniture) using **[Restraints]**. Success: Submissive must stay perfectly flat and still while Master uses **[Sensation]**.", time: 480 },
+        { text: "The Frog Tie: Master, bind the sub's wrists to their ankles while they are in a deep squat. Success: Submissive must remain in this compact shape without tipping over.", time: 300 },
+        { text: "The Picket Fence: Master, tie 5 horizontal lines across the sub's thighs using **[Restraints]**. Success: Submissive must identify which line the Master is touching while wearing **[Blindfolds]**.", time: 240 },
+        { text: "The Toe-to-Wrist: Master, bind the sub's big toes to their wrists behind the back. Success: Submissive must maintain this 'bow' shape on their stomach.", time: 300 },
+        { text: "The Caliper Tie: Master, use **[Restraints]** to bind the legs wide apart. Success: Submissive must maintain the 'V' shape without their leg muscles shaking.", time: 360 },
+        { text: "The Hishigi (Diamond Harness): Master, create a full-body harness from chest to mid-thigh. Success: Submissive must 'present' each side of the harness for inspection.", time: 600 },
+        { text: "The X-Frame: Master, tie a large 'X' across the sub's front and back, connecting at the hips. Success: Submissive must perform 3 slow squats while the rope maintains tension.", time: 300 },
+        { text: "The Rope Dress: Master, use multiple lengths of **[Restraints]** to 'clothe' the submissive in rope patterns. Success: Submissive must pose for a 'photo' (mental or real) for 2 minutes.", time: 480 },
+        { text: "The Spiral Ascending: Master, start at the ankles and wrap a single line of **[Restraints]** all the way to the neck. Success: Submissive must unwind it by spinning in place.", time: 360 },
+        { text: "The Star Pattern: Master, create a 5-point star pattern on the submissive's chest. Success: Submissive must name the 5 points of their own submission.", time: 300 },
+        { text: "The Double Box: Master, tie a box tie on the arms AND a box tie on the legs. Success: Submissive must lie on their side and remain perfectly still.", time: 420 },
+        { text: "The Tethered Bird: Master, bind the sub's wrists together and attach a 4-foot 'leash' using **[Restraints]**. Success: Submissive must follow the Master's lead without the leash going taut.", time: 360 },
+        { text: "The Spine Alignment: Master, tie a vertical line down the spine, knotted at every vertebra. Success: Submissive must describe the feeling of the rope against their bone.", time: 300 },
+        { text: "The Bound Kneel: Master, bind the sub's wrists to their waist and their knees together. Success: Submissive must move from sitting to kneeling 5 times.", time: 240 },
+        { text: "The Rope Corset: Master, lace the sub's torso tightly like a Victorian corset. Success: Submissive must recite a poem or 'The Submissive's Oath' without losing breath.", time: 480 },
+        { text: "The Shadow Play: Master, tie the sub in a complex pose. Success: Submissive must hold the pose while Master uses a light to project their 'rope shadow' on the wall.", time: 360 },
+        { text: "The Sensation Web: Master, weave **[Restraints]** between the sub's fingers and toes. Success: Submissive must move each digit individually as the Master calls them out.", time: 300 },
+        { text: "The Color Contrast: Master, use two different colors/types of **[Restraints]** to create a layered pattern. Success: Submissive must describe the visual beauty of their own 'cage'.", time: 420 },
+        { text: "The Flower Bloom: Master, tie the sub's hands behind their head and spread the fingers like petals. Success: Submissive must stay in this 'blossoming' pose.", time: 240 },
+        { text: "The Geometric Balance: Master, tie a square pattern on the front and a circle on the back. Success: Submissive must identify which shape is being touched by **[Sensation]**.", time: 300 },
+        { text: "The Minimalist: Master, use only one 3-foot length of **[Restraints]** to create the most restrictive tie possible. Success: Submissive must not be able to move their arms.", time: 180 },
+        { text: "The Symmetry Test: Master, tie the left side of the body, then the right. Success: Submissive must judge if the tension is perfectly equal on both sides.", time: 360 },
+        { text: "The Rope Crown: Master, weave a 'crown' or headband out of **[Restraints]** and tie it to a neck collar. Success: Submissive must keep their head perfectly level.", time: 240 },
+        { text: "The Silk Trail: Master, weave **[Sensation]** (silk scarf) into the rope patterns. Success: Submissive must describe the difference between the 'bite' of rope and 'softness' of silk.", time: 300 },
+        { text: "The Master's Signature: Master, tie a unique 'knot' that represents your bond. Success: Submissive must explain what that knot means to them.", time: 180 },
+        { text: "The Suspension Prep: Master, tie a full-body harness and apply upward tension (no lifting). Success: Submissive must stand on tiptoes for 60 seconds to relieve the pressure.", time: 300 },
+        { text: "The Creaking Rope: Master, apply **[Restraints]** so tightly that they 'creak' when the sub moves. Success: Submissive must move until they produce 10 'creaks'.", time: 240 },
+        { text: "The Breath-Controlled Tie: Master, only tighten the rope when the submissive exhales. Success: Submissive must maintain calm, shallow breathing for the duration.", time: 480 },
+        { text: "The Pulse Tie: Master, tie **[Restraints]** around the wrists just tight enough to feel the pulse. Success: Submissive must remain still until the Master feels the heart rate drop.", time: 300 },
+        { text: "The Heavy Limbs: Master, tie small weights (or extra rope) to the sub's bound wrists. Success: Submissive must hold their arms out horizontally.", time: 180 },
+        { text: "The Friction Burn: Master, run a length of rope quickly through a friction lock near the sub's skin. Success: Submissive must not flinch from the heat/noise.", time: 120 },
+        { text: "The Total Immobility: Master, bind the sub from neck to toe until they are a 'mummy'. Success: Submissive must be carried or tilted by the Master without resisting.", time: 600 },
+        { text: "The One-Knot Wonder: Master, tie the sub using one continuous line and a single final knot. Success: Submissive must guess where that final knot is while blindfolded.", time: 300 },
+        { text: "The Rhythmic Snap: Master, snap the excess rope against the bound sub's skin rhythmically. Success: Submissive must hum in time with the snaps.", time: 240 },
+        { text: "The Masterpiece: Master, take 10 minutes to create your best work. Success: Submissive must remain a 'living statue' while the Master admires them from all angles.", time: 600 }
+    ],
+    sensory: [
+    { text: "The Pinball Effect: Master, apply **[Blindfolds]**. Use **[Impact]**, **[Sensation]**, and **[Toys]** in rapid, random succession on different body parts. Success: Submissive must hum once for a soft touch and twice for a hard strike.", time: 300 },
+    { text: "Thermal Whiplash: Master, use **[Sensation]** (ice) and **[Sensation]** (warm breath/wax) simultaneously on opposite sides of the body. Success: Submissive must identify which side is 'warm' without hesitation.", time: 240 },
+    { text: "The Vibrating Static: Master, place **[Toys]** on the neck while using **[Impact]** (lightly) on the feet. Success: Submissive must recite the alphabet backward while both sensations are active.", time: 180 },
+    { text: "The Weighted Blackout: Apply **[Blindfolds]** and **[Gags]**. Master, pile several lengths of **[Restraints]** and the kit on the submissive's chest. Success: Maintain calm, deep breathing under the weight.", time: 360 },
+    { text: "The Rhythmic Blur: Master, tap a fast rhythm with **[Impact]** on one thigh while stroking the other with **[Sensation]** (fur/silk). Success: Submissive must match their breathing to the fast rhythm, not the slow stroke.", time: 240 },
+    { text: "The Three-Point Overload: Master uses **[Toys]** on the genitals, **[Sensation]** on the neck, and **[Impact]** on the glutes at the same time. Success: No screaming or pulling away.", time: 180 },
+    { text: "The Sensation Labyrinth: Master, trace a complex 'map' on the sub's back using **[Sensation]** (ice) while **[Toys]** are active on the lower back. Success: Submissive must 'draw' the map in the air with their hand.", time: 300 },
+    { text: "The Static Storm: Use a loud white-noise machine or music. Master uses **[Impact]** rhythmically. Success: Submissive must 'find' the Master's hand in the dark/noise whenever the strikes stop.", time: 420 },
+    { text: "The Friction Cage: Master, wrap **[Restraints]** around the sub's torso and pull them back and forth quickly to create friction heat while using **[Toys]**. Success: Stay focused on the Master's voice.", time: 300 },
+    { text: "The Drip & Pulse: Master, drip **[Sensation]** (wax) onto the stomach while **[Toys]** are at maximum power. Success: Submissive must name 5 things they feel in order of intensity.", time: 240 },
+    { text: "The Sensory Void: Apply **[Blindfolds]**, **[Gags]**, and earplugs. Master, do nothing for 2 minutes, then deliver one heavy strike of **[Impact]**. Success: No jumping or 'shock' reaction.", time: 300 },
+    { text: "The Compass: Apply **[Blindfolds]**. Master moves around the submissive, using **[Sensation]** (blowing air) from different angles. Success: Submissive must turn their head to face the source every time.", time: 240 },
+    { text: "The Tingle Trial: Master, apply **[Sensation]** (ice) to the lips and **[Toys]** to the palms. Success: Submissive must hold a mouthful of water without swallowing or spilling.", time: 180 },
+    { text: "The Pattern Recall: Master, tap 3 different spots with **[Impact]**, then 3 with **[Sensation]**. Success: Submissive must name the order of locations perfectly.", time: 240 },
+    { text: "The Constant Hum: Master, hold **[Toys]** against the sub's forehead or jawbone (vibrating the skull). Success: Submissive must count out loud to 100 without their voice wavering.", time: 180 },
+    { text: "The Phantom Touch: Apply **[Blindfolds]**. Master, move your hands close to the sub's skin without touching, then suddenly use **[Impact]**. Success: No flinching at the 'near' touches.", time: 300 },
+    { text: "The Sensory Crossover: Master, use **[Sensation]** (rough) on 'soft' areas and **[Sensation]** (soft) on 'hard' areas. Success: Submissive must describe the 'wrongness' of the sensations.", time: 240 },
+    { text: "The Breathless Maze: Apply **[Gags]**. Master, lead the bound/blindfolded submissive through a 'maze' of furniture. Success: No bumping into any objects.", time: 480 },
+    { text: "The Skin Crawl: Master, use **[Sensation]** (feathers) to tickle the submissive while they are bound in **[Restraints]**. Success: No laughing or wiggling for 3 minutes.", time: 180 },
+    { text: "The Heartbeat Monitor: Master, place your ear to the sub's chest while using **[Toys]**. Success: Submissive must try to slow their heart rate using only their mind.", time: 360 },
+    { text: "The 10-Second Blitz: Master, use every tool in the kit for 10 seconds each in a random order. Success: Submissive must state which tool was used immediately after each swap.", time: 200 },
+    { text: "The Sensory Anchor: Master, tie a single finger to a fixed point using **[Restraints]**. Use **[Impact]** on the rest of the body. Success: Do not pull the anchored finger.", time: 240 },
+    { text: "The Hot/Cold Spine: Master, run **[Sensation]** (ice) down the spine followed immediately by **[Sensation]** (warm hands). Success: Submissive must not shiver.", time: 180 },
+    { text: "The Double Vibration: Master, use two **[Toys]** on different frequencies. Success: Submissive must 'hum' the pitch of the higher-frequency toy.", time: 240 },
+    { text: "The Blindfold Buffet: Master, place 5 items on the sub's skin. Success: Submissive must identify which one is **[Impact]**, which is **[Sensation]**, etc.", time: 300 },
+    { text: "The Pressure Point: Master, apply heavy pressure with your palm while using **[Sensation]** (ice) around the edges of your hand. Success: Focus on the pressure, ignore the cold.", time: 180 },
+    { text: "The Counting Gag: Submissive, wear **[Gags]**. Master strikes **[Impact]**. Success: Submissive must muffle-count the strikes. Master must be able to understand the numbers.", time: 240 },
+    { text: "The Flutter Overload: Master, use **[Sensation]** (fur) very quickly all over the body while the submissive is in a 'Hogtie'. Success: No 'sensory break' or safe-wording.", time: 300 },
+    { text: "The Auditory Tease: Master, whisper graphic descriptions while using **[Toys]** on low. Success: Submissive must repeat the Master's words exactly.", time: 360 },
+    { text: "The Sensation Bridge: Master, use **[Restraints]** to connect two body parts, then use **[Impact]** on the rope itself. Success: Describe how the vibration travels.", time: 240 },
+    { text: "The Balance Beam Overload: Submissive stands on a line. Master uses **[Sensation]** (ice) on the neck. Success: Walk the line without looking down or stepping off.", time: 180 },
+    { text: "The Weighted Crawl: Master, tie the kit to the sub's back. Success: Submissive must crawl to the Master without the tools clattering or falling.", time: 300 },
+    { text: "The Mirroring Senses: Master, do to yourself what you do to the sub. Success: Submissive must describe the Master's reaction while experiencing their own.", time: 420 },
+    { text: "The Flickering Light: (If possible) Use a strobe or flickering light. Master uses **[Impact]**. Success: Submissive must only move during the 'dark' moments.", time: 240 },
+    { text: "The Scented Bind: Apply **[Blindfolds]**. Master uses 3 different scented oils/items. Success: Submissive must associate each scent with a different tool from the kit.", time: 300 },
+    { text: "The Muscle Memory: Master moves the sub's arm in a specific pattern. Success: Bound submissive must repeat the pattern 5 times perfectly while **[Toys]** are active.", time: 240 },
+    { text: "The Temperature Puzzle: Master, place 3 cups of water (Hot, Cold, Room Temp). Success: Blindfolded submissive must dip a toe in and identify each.", time: 180 },
+    { text: "The Vibration Climb: Master, move **[Toys]** from feet to head slowly. Success: Submissive must 'narrate' the journey of the sensation through their joints.", time: 300 },
+    { text: "The Tightrope Breath: Master, tighten **[Restraints]** around the ribs. Success: Submissive must sing or hum a continuous note for 20 seconds.", time: 120 },
+    { text: "The Touch-Type: Master 'writes' letters on the sub's back. Success: Submissive must spell out the word the Master is drawing.", time: 240 },
+    { text: "The 360 Degree Trial: Submissive sits in the center of the room. Master circles them, using **[Impact]** and **[Sensation]** unpredictably. Success: Total mental presence.", time: 480 },
+    { text: "The Gilded Overload: Master, use everything. **[Blindfolds]**, **[Gags]**, **[Restraints]**, and **[Toys]**. Success: Submissive must endure 5 minutes of 'Total Capture'.", time: 300 },
+    { text: "The Sensory Peak: Master, use **[Toys]** to bring the sub to the brink, then suddenly swap for **[Sensation]** (ice). Success: No 'accidental' climax during the shock.", time: 360 },
+    { text: "The Silent Penance: Master, use **[Impact]** 20 times. Submissive must not make a sound, even a breathy one. Success: Perfect silence.", time: 300 },
+    { text: "The Sensory Echo: Master strikes **[Impact]**, then submissive must immediately stroke the same spot with **[Sensation]** (soft). Success: No missing the spot.", time: 240 },
+    { text: "The Dual-Gag Trial: Apply **[Gags]** and then wrap **[Restraints]** over the mouth. Success: Breathe through the nose calmly for 5 minutes.", time: 300 },
+    { text: "The Infinite Coil: Master, wrap the sub in **[Restraints]** while **[Toys]** are active underneath the rope. Success: Endure the vibration trapped against the skin.", time: 420 },
+    { text: "The Master's Shadow: Submissive must move exactly as the Master moves, but with **[Blindfolds]** on (guided by sound). Success: Fluid movement.", time: 300 },
+    { text: "The Nerve Map: Master uses a fine point (like the tip of a tool) to find 5 'sensitive' spots. Success: Submissive must rank them 1-5 without jumping.", time: 240 },
+    { text: "The Final Short-Circuit: Master uses **[Impact]**, **[Sensation]**, and **[Toys]** all at once for 60 seconds. Success: Immediate, calm 'Thank you, Master' afterward.", time: 120 }
+    ],
+    punish: [
+    { text: "The Rhythm of Regret: Justice: 10 strikes with **[Impact]**, slow and heavy. Mercy: Master uses **[Sensation]** (warm hands) to massage the area for 2 minutes. Success: No flinching during Justice.", time: 300 },
+    { text: "The Cold Correction: Justice: Apply **[Sensation]** (ice) to the inner thighs for 60 seconds. Mercy: Master uses their own body heat to warm the skin back to temperature. Success: Maintain eye contact.", time: 240 },
+    { text: "The Sting and Silk: Justice: 5 sharp snaps of **[Impact]**. Mercy: Master strokes the marks with **[Sensation]** (silk or fur). Success: The submissive must thank the Master for both the sting and the silk.", time: 180 },
+    { text: "The Weighted Penance: Justice: Submissive holds the kit (or a heavy object) above their head. Mercy: Master removes the weight and cradles the submissive’s head in their lap. Success: Hold the weight until the timer dings.", time: 300 },
+    { text: "The Counting Trial: Justice: Master strikes **[Impact]**. Submissive must count 'One, Master... Two, Master...' through **[Gags]**. Mercy: Master removes the gag and kisses the submissive deeply. Success: Accurate counting.", time: 240 },
+    { text: "The Corner of Reflection: Justice: Submissive stands in the corner, nose to the wall, wrists bound in **[Restraints]**. Mercy: Master releases them and performs a 'Worship' session. Success: No moving from the corner.", time: 420 },
+    { text: "The Marking: Justice: Master uses **[Sensation]** (warm wax) to mark 3 spots on the body. Mercy: Master carefully peels the wax off and licks the skin clean. Success: Stay perfectly still during the drip.", time: 300 },
+    { text: "The Static Hold: Justice: Submissive must hold a deep squat. Master uses **[Impact]** lightly on the calves. Mercy: Master helps the submissive lie down and stretches their legs. Success: Hold the squat.", time: 240 },
+    { text: "The Sensory Shield: Justice: Apply **[Blindfolds]**. Master uses 3 unpredictable strikes of **[Impact]**. Mercy: Master removes the blindfold and offers a long, silent embrace. Success: No gasping or pulling away.", time: 180 },
+    { text: "The Double Justice: Justice: 10 strikes of **[Impact]** followed by 10 seconds of **[Toys]** on high. Mercy: 2 minutes of quiet 'Cuddle Time'. Success: Absolute silence during the Justice phase.", time: 300 },
+    { text: "The Bound Kneel: Justice: Bind the submissive's wrists to their ankles with **[Restraints]**. Mercy: Master feeds the submissive small sips of water or a treat. Success: Compliance with the awkward binding.", time: 360 },
+    { text: "The Muted Plea: Justice: Apply **[Gags]** tightly. Master describes a 'fault' the submissive has shown. Mercy: Master removes the gag and allows the submissive to whisper one 'promise' of better behavior. Success: Maintain the gag.", time: 300 },
+    { text: "The Wall of Discipline: Justice: Submissive leans against the wall, feet far back. Master uses **[Impact]** on the lower back. Mercy: Master performs a 'Feather Touch' with **[Sensation]**. Success: Keep the feet planted.", time: 240 },
+    { text: "The Obedience Hold: Justice: Master holds the submissive in a firm 'Control Grip'. Mercy: Master transitions the grip into a 'Protective Cradle'. Success: Do not struggle against the Master's strength.", time: 180 },
+    { text: "The Locked Gaze: Justice: Submissive must kneel and look at the Master's feet. Master uses **[Impact]** on the shoulders. Mercy: Master lifts the submissive's chin and gives them a 'Validation Kiss'. Success: Eyes down.", time: 240 },
+    { text: "The Tethered Penance: Justice: Bind the submissive to a fixed point with **[Restraints]**. Mercy: Master joins them in the 'Cage' for a moment of intimacy. Success: Stay bound without pulling.", time: 420 },
+    { text: "The Sensory Overload Correction: Justice: Master uses **[Toys]** and **[Impact]** at the same time. Mercy: Master uses **[Blindfolds]** to give the submissive 'Dark Peace'. Success: Endure the overload.", time: 300 },
+    { text: "The Cold Shoulder: Justice: Master ignores the submissive for 2 minutes while they are bound. Mercy: Master returns with high-intensity affection. Success: No begging for attention during the silence.", time: 180 },
+    { text: "The Formal Strike: Justice: 15 formal lashes with **[Impact]**. Mercy: Master 'cleanses' the area with a cool damp cloth. Success: Maintain a 'Soldier's Posture'.", time: 360 },
+    { text: "The Mercy Brink: Justice: Bring the submissive to the edge with **[Toys]**. Mercy: Stop and allow them to climax only after a 'Mercy Request'. Success: No 'accidental' peaks.", time: 480 },
+    { text: "The Hands-Behind-Head: Justice: Hold position while Master uses **[Sensation]** (friction) on the ribs. Mercy: Master applys soothing lotion or oil. Success: Elbows back.", time: 240 },
+    { text: "The Casket: Justice: Submissive lies under a heavy blanket (or the Master's body). Mercy: Master 'releases' them into the light and fresh air. Success: No struggling against the weight.", time: 300 },
+    { text: "The Toe-Touch: Justice: Submissive must touch their toes. Master uses **[Impact]** on the glutes. Mercy: Master massages the hamstrings. Success: No bending the knees.", time: 180 },
+    { text: "The Silent Vigil: Justice: Bind wrists with **[Restraints]**. Submissive must watch the Master enjoy a snack/drink. Mercy: Master shares the final bite/sip with the submissive. Success: No noise.", time: 420 },
+    { text: "The Impact Map: Justice: Master 'draws' a pattern on the skin with light **[Impact]**. Mercy: Master 'erases' the pattern with kisses. Success: Submissive must guess the pattern (Square, Circle, X).", time: 240 },
+    { text: "The Finger-Bind: Justice: Bind each finger individually with **[Restraints]**. Mercy: Master unties them slowly, kissing each fingertip. Success: No pulling the hands away.", time: 360 },
+    { text: "The Humiliation Lite: Justice: Submissive must wear **[Gags]** and 'bark' or 'meow'. Mercy: Master praises them for being a 'good pet'. Success: Full commitment to the role.", time: 180 },
+    { text: "The Cold Water Penance: Justice: Master drips cold water on the spine. Mercy: Master uses a warm hair dryer or towel. Success: No shivering or jumping.", time: 240 },
+    { text: "The Master's Footstool: Justice: Submissive acts as a footrest. Mercy: Master uses their feet to 'caress' the submissive's chest. Success: Remain a sturdy 'piece of furniture'.", time: 300 },
+    { text: "The Verbal Correction: Justice: Submissive must repeat 'I am yours to correct' 20 times. Mercy: Master responds 'And I am yours to protect'. Success: Clear, steady voice.", time: 180 },
+    { text: "The Mirror of Mercy: Justice: Submissive looks in a mirror and lists 3 things they want to improve. Mercy: Master tells the submissive 3 things they love about them. Success: Honesty.", time: 300 },
+    { text: "The Waiting Room: Justice: Master leaves the room for 3 minutes. Mercy: Master returns with a gift (toy or treat). Success: Submissive must be in the exact same spot/pose.", time: 240 },
+    { text: "The Impact Choice: Justice: Submissive chooses between 10 strikes of **[Impact]** or 2 minutes of **[Gags]**. Mercy: Master provides the opposite as a 'comfort'. Success: Making the choice quickly.", time: 180 },
+    { text: "The Sensation Blind: Justice: Apply **[Blindfolds]**. Master uses a 'scary' sound but a 'soft' touch with **[Sensation]**. Mercy: Master reveals the item. Success: No flinching at the sound.", time: 240 },
+    { text: "The Breath Exchange: Justice: Master 'steals' the submissive's breath with a long, heavy kiss. Mercy: Master gives the submissive 'Air' by fanning them. Success: Complete surrender.", time: 120 },
+    { text: "The Heartbeat Justice: Justice: Master uses **[Toys]** until the heart rate is high. Mercy: Master holds the submissive until the heart rate is low. Success: Calming down on command.", time: 420 },
+    { text: "The Rope Mark Justice: Justice: Master ties **[Restraints]** tight enough to leave temporary marks. Mercy: Master 'heals' the marks with **[Sensation]** (ice). Success: No complaining about the 'bite'.", time: 300 },
+    { text: "The Justice Nap: Justice: Submissive must lie still for 5 minutes in **[Blindfolds]**. Mercy: Master wakes them with gentle oral/manual play. Success: Do not fall asleep or move.", time: 480 },
+    { text: "The Shadow Justice: Justice: Master uses **[Impact]** on the submissive's shadow (or very close to the skin without touching). Mercy: Master follows with a real, firm embrace. Success: No flinching.", time: 180 },
+    { text: "The Final Forgiveness: Justice: One final, heavy strike of **[Impact]**. Mercy: A full 5-minute session of whatever the submissive finds most comforting. Success: Total release of tension.", time: 600 },
+    { text: "The Tickle Justice: Justice: 1 minute of light, annoying **[Sensation]**. Mercy: 2 minutes of deep, grounding pressure. Success: Do not 'escape' the tickle.", time: 180 },
+    { text: "The Gravity Mercy: Justice: Master stands over the submissive. Mercy: Master pulls the submissive up to their level for a 'King/Queen's Kiss'. Success: Maintain a submissive 'crouch' until pulled up.", time: 240 },
+    { text: "The Locked Mercy: Justice: Submissive is bound in **[Restraints]**. Mercy: Master remains in physical contact (touching) for the entire duration of the bind. Success: No pulling away.", time: 480 },
+    { text: "The Impact Symphony: Justice: Master uses **[Impact]** to play a 'tune' on the skin. Mercy: Master hums that tune while cuddling. Success: Identify the 'tempo'.", time: 300 },
+    { text: "The Sensation Trial: Justice: Master uses 'unpleasant' **[Sensation]** (tickling/cold). Mercy: Master uses 'pleasant' **[Sensation]** (soft/warm). Success: Endure the 'bad' to get the 'good'.", time: 360 },
+    { text: "The Master's Cloak: Justice: Submissive is left 'exposed'. Mercy: Master covers them with their own clothing/robe. Success: No covering up with hands.", time: 240 },
+    { text: "The Justice Count: Justice: Submissive counts the seconds of **[Toys]** application. Mercy: Master gives that same number of kisses. Success: Precise counting.", time: 300 },
+    { text: "The Heavy/Light: Justice: Heavy pressure with **[Impact]**. Mercy: Light as air touch with **[Sensation]**. Success: Stay focused through the transition.", time: 180 },
+    { text: "The Mercy Bath: Justice: Master uses 'messy' **[Sensation]** (oil/wax). Mercy: Master 'cleanses' the submissive with a warm towel. Success: Stay still during the 'mess'.", time: 420 },
+    { text: "The Coronation: Justice: 5 minutes of 'Hard Play'. Mercy: 10 minutes of 'Aftercare'. Success: The submissive must be completely 'subdued' by the end.", time: 900 }
+    ],
+    escape: [
+    { text: "The Blind Unweaving: Master, bind the sub's wrists in front with a complex series of loops using **[Restraints]**. Apply **[Blindfolds]**. Success: Submissive must untie themselves by touch alone.", time: 300 },
+    { text: "Thumb Screw Logic: Master, bind the sub's thumbs together tightly using **[Restraints]**. Success: Submissive must unbutton their own shirt or Master's shirt using only their restricted hands.", time: 240 },
+    { text: "The Slipknot Gamble: Master, tie a series of 5 slipknots along the sub's arms with **[Restraints]**. Success: Submissive must find and pull the single 'master' thread to collapse the binding.", time: 180 },
+    { text: "Friction Escape: Master, bind the sub's ankles and wrists together (frog style). Success: Submissive must wriggle 3 meters across the floor to touch the Master's foot.", time: 300 },
+    { text: "The Behind-Back Puzzle: Bind wrists behind the back with **[Restraints]**. Success: Submissive must move the binding from behind their back to the front by stepping through their arms.", time: 420 },
+    { text: "The Knot Count: Master, tie 10 random knots in a length of **[Restraints]** and hand it to the bound sub. Success: Submissive must untie every knot using only their teeth.", time: 360 },
+    { text: "Vertical Tension: Master, tie the sub's wrists to a point above their head. Success: Submissive must use their toes to untie the bottom-most knot of the binding.", time: 480 },
+    { text: "The Crossover: Bind the left wrist to the right ankle. Success: Submissive must navigate an 'obstacle' (like climbing onto the bed) without falling or losing balance.", time: 300 },
+    { text: "The Spider Web: Master, create a 'web' across a doorway using **[Restraints]**. Success: Submissive must pass through the web without touching any of the cords.", time: 360 },
+    { text: "The Single-Handed Save: Bind one of the sub's hands to their own thigh. Success: Using only the free hand, the submissive must untie the bound one.", time: 240 },
+    { text: "The Guided Mute: Apply **[Blindfolds]** and **[Gags]**. Bind wrists. Success: Submissive must follow the sound of the Master's snapping fingers to find a hidden key or object.", time: 300 },
+    { text: "The Cold Search: Apply **[Blindfolds]**. Master places **[Sensation]** (ice) on a body part. Success: Submissive must find the ice and move it to a different surface using no hands.", time: 180 },
+    { text: "The Tactile Key: Master places 3 different items from **[Sensation]** on a table. Success: Bound and blindfolded sub must identify the specific 'escape' item by scent or touch.", time: 240 },
+    { text: "The Quiet Wriggle: Bind the sub with **[Restraints]** and attach small bells (or noisy items). Success: Submissive must escape the binds without making a single sound.", time: 420 },
+    { text: "Shadow Boxing: Bind wrists together. Success: Submissive must use their bound hands to shadow-box and knock a small object off the Master's shoulder.", time: 120 },
+    { text: "The Breathless Unbind: Master, use **[Restraints]** to bind the sub's chest. Success: Submissive must expand their lungs rhythmically to loosen the cord enough to slip out.", time: 300 },
+    { text: "The Scent Trail: Apply **[Blindfolds]**. Success: Submissive must crawl through the room to find a cloth scented with the Master's cologne/perfume while bound.", time: 300 },
+    { text: "Vibrating Compass: Master hides **[Toys]** (vibrating) in the room. Success: Bound/blindfolded sub must find the toy by following the sound/vibration on the floor.", time: 240 },
+    { text: "The Weight of Silence: Bind submissive to a chair. Place **[Impact]** on their lap. Success: Submissive must stand up and escape the chair without the tool falling.", time: 360 },
+    { text: "The Distraction Trial: Master uses **[Sensation]** on the sub's neck. Success: Submissive must untie a complex knot in their lap without flinching or stopping.", time: 300 },
+    { text: "The Toy Toggle: Master, secure **[Toys]** to the sub's body and turn it to MAX. Success: Submissive must reach the 'off' switch using only their chin or nose.", time: 180 },
+    { text: "The Impact Reach: Master places **[Impact]** just out of reach. Success: Bound submissive must use a length of **[Restraints]** like a lasso to retrieve the tool.", time: 300 },
+    { text: "Gagged Communication: Apply **[Gags]**. Success: Submissive must use their bound hands to write a specific word on the Master's back that the Master can 'read'.", time: 240 },
+    { text: "The Friction Burn: Master, wrap **[Restraints]** around the sub's waist. Success: Submissive must rotate their body to 'unwind' the rope while Master holds the end.", time: 180 },
+    { text: "The Toy Balance: Place **[Toys]** (active) on the sub's flat palm. Success: Submissive must stand up from the floor without the toy falling off.", time: 120 },
+    { text: "The Restraint Ladder: Master ties 3 loops of **[Restraints]**. Success: Submissive must use their feet to hook and move the loops into a specific pile.", time: 240 },
+    { text: "The Soft Escape: Master covers the sub in blankets/pillows and binds the 'bundle'. Success: Submissive must burrow out of the soft prison without using hands.", time: 360 },
+    { text: "The Sensation Map: Apply **[Blindfolds]**. Master touches sub with **[Sensation]**. Success: Submissive must find that exact item in the room while bound.", time: 300 },
+    { text: "The Paddle Bridge: Master holds **[Impact]** out. Success: Submissive must use their bound hands to 'climb' the tool to reach the Master's grip.", time: 180 },
+    { text: "The Locked Toy: Secure **[Toys]** inside the sub's underwear. Success: Submissive must use wriggling motions to 'eject' the toy without using hands.", time: 240 },
+    { text: "The Low Bar: Master holds **[Restraints]** 2 feet off the floor. Success: Bound submissive must shimmy under the rope without touching it.", time: 240 },
+    { text: "The Kneeling Wriggle: Bind knees together. Success: Submissive must move from a kneeling position to a standing position without using their hands for balance.", time: 180 },
+    { text: "The Serpent's Coil: Master wraps the sub's torso in **[Restraints]**. Success: Submissive must 'shed' the rope like a skin by undulating their muscles.", time: 300 },
+    { text: "The One-Legged Escape: Bind one ankle to the opposite wrist. Success: Submissive must hop to the Master and retrieve a 'kiss' to be freed.", time: 180 },
+    { text: "The Bound Arch: Submissive lies on their back, wrists bound to ankles. Success: Submissive must arch their back to lift their hips off the floor for 60 seconds.", time: 120 },
+    { text: "The Chair Pivot: Bind submissive to a swivel chair. Success: Submissive must use leg momentum to spin the chair 10 times and then stop exactly facing the Master.", time: 180 },
+    { text: "The Rope Step: Master lays a line of **[Restraints]** on the floor. Success: Bound submissive must walk the line heel-to-toe without 'falling' off.", time: 240 },
+    { text: "The Turtle: Submissive is bound in a ball (knees to chest). Success: Submissive must roll from their back to their stomach and back again 3 times.", time: 300 },
+    { text: "The Standing Knot: Master binds the sub's wrists behind a chair back. Success: Submissive must stand up, lifting the chair with them, and walk 3 steps.", time: 240 },
+    { text: "The Floor Sweep: Bind wrists together. Success: Submissive must use a cloth held in their bound hands to 'clean' a circle around the Master's feet.", time: 180 },
+    { text: "The Teeth Retrieval: Master places a length of **[Restraints]** in a bowl of water (or ice). Success: Bound submissive must retrieve it using only their teeth.", time: 180 },
+    { text: "The Mirror Escape: Apply **[Blindfolds]**. Success: Submissive must describe the Master’s current 'pose' correctly by listening to their movements.", time: 240 },
+    { text: "The Counting Bind: Master hits **[Impact]** against the floor. Success: Bound submissive must untie one knot for every 3 strikes they hear.", time: 300 },
+    { text: "The Gravity Knot: Master hangs a weight from the **[Restraints]** binding the sub's wrists. Success: Submissive must untie themselves without the weight hitting the floor.", time: 420 },
+    { text: "The Blindfold Handshake: Both players are blindfolded. Success: Bound submissive must find the Master’s hand and successfully 'shake' it.", time: 180 },
+    { text: "The Toe Tie: Master binds the sub's big toes together. Success: Submissive must move across the room without breaking the thin thread/cord.", time: 300 },
+    { text: "The Pulse Match: Master uses **[Toys]** on the sub. Success: Submissive must untie their wrists in rhythm with the vibration pulses.", time: 240 },
+    { text: "The Master's Silhouette: Bind sub against a wall. Success: Submissive must wriggle free while leaving the **[Restraints]** hanging in the shape of their body.", time: 480 },
+    { text: "The Candlelight Escape: (Safety: Use LED candle). Success: Bound submissive must blow out a candle across the room while their legs are bound.", time: 180 },
+    { text: "The Final Release: Master binds the submissive's entire body. Success: Submissive must find the 'weak point' the Master purposely left in the binding.", time: 600 }
+    ],
+    
+    dare: [
+    { text: "The Statuesque Penance: Submissive, hold a 'Wall Sit' (back against wall, knees at 90 degrees). Master uses **[Impact]** on the thighs every 30 seconds. Success: Do not stand up or collapse until the timer dings.", time: 240 },
+    { text: "The Red-Handed Truth: Master, bind the sub's wrists together with **[Restraints]**. Submissive must answer 3 'risky' questions truthfully. For every hesitation, apply 5 seconds of **[Toys]**. Success: Total honesty.", time: 300 },
+    { text: "The Quiver Test: Submissive lies on their back, legs held straight up at a 45-degree angle. Master uses **[Sensation]** (ice) on the stomach. Success: Hold the legs steady without them touching the floor.", time: 180 },
+    { text: "The Blindfold Gauntlet: Apply **[Blindfolds]**. Master moves around the room, striking **[Impact]** against furniture or the floor. Submissive must point exactly where the sound came from. Success: 5 correct localizations.", time: 240 },
+    { text: "The Breathless Count: Master applies **[Gags]**. Submissive must perform 20 jumping jacks or squats while bound. Success: Complete the movement without tripping or dislodging the gag.", time: 180 },
+    { text: "The Plank of Submission: Submissive holds a forearm plank. Master places **[Toys]** on high on the sub's lower back. Success: The toy must not slide off due to shaking/instability.", time: 120 },
+    { text: "The Heavy Gaze: Submissive must stare into the Master's eyes without blinking while Master uses **[Sensation]** (feathers/silk) on the eyelashes and face. Success: No blinking for 60 seconds.", time: 120 },
+    { text: "The Iron Grip: Submissive must hold a heavy book in each outstretched hand. Master uses **[Impact]** on the knuckles lightly. Success: Arms must stay parallel to the floor.", time: 240 },
+    { text: "The Serpent’s Coil: Master wraps **[Restraints]** tightly around the sub's chest. Success: Submissive must recite a long tongue-twister or a paragraph of text without gasping for air.", time: 180 },
+    { text: "The Gravity Trial: Submissive stands on one leg, the other foot tucked behind the knee. Master uses **[Toys]** on the standing leg's calf. Success: No touching the floor with the second foot.", time: 120 },
+    { text: "The Master's Mirror: Submissive must mimic every facial expression and sound the Master makes while Master uses **[Sensation]** on them. Success: Perfect synchronization without breaking character.", time: 300 },
+    { text: "The Forbidden Word: Master chooses a common word (e.g., 'Yes' or 'Please'). Submissive must describe their deepest desire without using that word. Failure results in 10 strikes of **[Impact]**.", time: 360 },
+    { text: "The Humiliation Walk: Submissive must crawl to the Master and back while wearing **[Gags]** and **[Blindfolds]**, guided only by the sound of **[Impact]** hitting the floor. Success: Reaching the target.", time: 300 },
+    { text: "The Confession: Master uses **[Toys]** to bring the sub to a 7/10 arousal. Submissive must confess one thing they’ve kept secret this week. Success: The Master deems the confession 'worthy'.", time: 420 },
+    { text: "The Silent Beggar: Submissive is bound and teased with **[Sensation]**. They are forbidden from speaking. They must 'beg' for a specific tool using only their eyes. Success: Master correctly guesses the tool.", time: 240 },
+    { text: "The Cold Shoulder Dare: Master turns their back. Submissive must use **[Restraints]** to bind their own ankles and then 'hop' to the Master to touch them. Success: Making contact without falling.", time: 180 },
+    { text: "The Sensory Gamble: Master hides three items from the kit behind their back. Submissive 'bets' a number of strikes. If they guess the item, they are spared; if not, they receive the strikes. Success: Surviving the gamble.", time: 300 },
+    { text: "The Echo: Master whispers a complex command. Submissive must repeat it perfectly while **[Toys]** are active on their neck. Success: No stuttering or forgetting words.", time: 120 },
+    { text: "The Master's Portrait: Submissive must stay perfectly still while Master 'paints' their body using **[Sensation]** (warm oil or wax). Success: No twitching, even in sensitive spots.", time: 480 },
+    { text: "The Clockwork Ordeal: Master strikes **[Impact]** every 10 seconds. Submissive must guess exactly when the next strike is coming by saying 'Now'. Success: 3 perfect 'Nows' in a row.", time: 180 },
+    { text: "The Ice-Water Breath: Submissive holds a mouthful of ice water while Master uses **[Toys]** on them. Success: Do not swallow or spit out the water until the toy is turned off.", time: 180 },
+    { text: "The Fingertip Bridge: Submissive must hold their body weight up using only their feet and fingertips (bridge/plank). Master uses **[Sensation]** on the stomach. Success: No collapsing.", time: 120 },
+    { text: "The Bound Arch: Submissive lies on their back, wrists bound to ankles. Master uses **[Impact]** on the soles of the feet. Success: No pulling the feet away from the tool.", time: 240 },
+    { text: "The Kneeling Vigil: Submissive must kneel on a hard floor (no rug) with hands behind head. Master uses **[Sensation]** (warmth) on the back. Success: No shifting weight or complaining.", time: 420 },
+    { text: "The Tension Wire: Master holds a length of **[Restraints]** taut between their hands. Submissive must lean their full weight against the rope. Success: Trusting the rope/Master for 2 minutes.", time: 120 },
+    { text: "The Flutter Kick: Submissive performs flutter kicks while Master uses **[Toys]** on their chest. Success: Keep the legs moving and off the ground for the full duration.", time: 120 },
+    { text: "The Weighted Neck: Master drapes several lengths of **[Restraints]** and tools over the sub's neck. Submissive must walk across the room and back. Success: Nothing falls off.", time: 180 },
+    { text: "The Frozen Statue: Master applies **[Sensation]** (ice) to 5 different spots on the body. Submissive must not move or make a sound until the ice melts. Success: Total stillness.", time: 300 },
+    { text: "The Impact Endurance: Master delivers a steady, rhythmic beat with **[Impact]**. Submissive must match the rhythm with their breathing. Success: Breath and strikes stay in sync.", time: 300 },
+    { text: "The Squatting Silence: Submissive must hold a deep 'sumo squat'. Master applies **[Gags]**. Success: No grunting or rising from the squat until the timer ends.", time: 240 }
+    { text: "The Needle's Eye: Submissive must thread a needle (or put a small cord through a loop) while Master uses **[Toys]** on their lower back. Success: Successful threading.", time: 180 },
+    { text: "The Card Tower: Submissive must build a small 2-level house of cards (or balance 3 items) while Master uses **[Sensation]** (blowing air/feathers). Success: The tower stands.", time: 240 },
+    { text: "The Mirror Pose: Master assumes a difficult pose. Submissive must copy it exactly while wearing **[Restraints]** on their wrists. Success: Hold for 3 minutes.", time: 180 },
+    { text: "The Blind Navigation: Apply **[Blindfolds]**. Master gives verbal directions ('two steps left', 'kneel'). Success: Navigate the room to find a specific item without touching walls.", time: 300 },
+    { text: "The Rhythm Tap: Master taps a complex rhythm on the sub's shoulder. Submissive must repeat it perfectly using **[Impact]** against their own palm. Success: Perfect rhythm.", time: 120 },
+    { text: "The Steady Hand: Submissive holds a glass of water to the Master’s lips while Master uses **[Toys]** on the sub's arm. Success: No spilling a single drop.", time: 120 },
+    { text: "The Alphabet Grind: Submissive must 'write' the alphabet in the air with their hips while Master uses **[Sensation]** on their waist. Success: Reaching the letter 'Z'.", time: 180 },
+    { text: "The Counting Strike: Master strikes **[Impact]** a random number of times (1-20). Submissive must state the square root or double the number instantly. Success: 3 correct answers.", time: 180 },
+    { text: "The Sensory Map: Apply **[Blindfolds]**. Master touches 5 body parts in a specific order. Submissive must name them back in reverse order. Success: Perfect memory.", time: 180 },
+    { text: "The Balance Beam: Master lays **[Restraints]** in a straight line. Submissive must walk it backward while Master uses **[Sensation]** (distraction). Success: Stay on the line.", time: 180 },
+    { text: "The Master's Gauntlet: 10 strikes of **[Impact]**, 1 minute of **[Toys]**, and 1 minute of **[Sensation]** (ice). Success: No safe-wording or breaking the 'Submissive's Pose'.", time: 300 },
+    { text: "The Ultimate Choice: Master offers two 'hard' tasks. Submissive must pick one and complete it with double the duration. Success: Completion without hesitation.", time: 480 },
+    { text: "The Unbreaking: Submissive is bound in a 'Hogtie' with **[Restraints]**. Master uses **[Sensation]** to tickle/tease. Success: No laughter or struggling for 3 minutes.", time: 180 },
+    { text: "The Silent Scream: Master uses **[Toys]** on the most sensitive spot. Submissive must open their mouth wide as if screaming but make NO sound. Success: Absolute silence.", time: 120 },
+    { text: "The Weight of Command: Master sits on the submissive (or applies heavy pressure). Submissive must thank the Master for every breath they are allowed. Success: 10 'thank yous'.", time: 240 },
+    { text: "The Reckoning Mark: Master uses **[Sensation]** (wax) to write the word 'MINE' on the sub's skin. Success: Stay still until the wax is fully hardened and removed.", time: 360 },
+    { text: "The Triple Threat: Apply **[Blindfolds]**, **[Gags]**, and **[Restraints]**. Master uses **[Impact]** randomly. Success: Submissive must not flinch for 5 minutes.", time: 300 },
+    { text: "The Submission Sprint: Submissive must perform 30 burpees or mountain climbers while bound. Success: Finishing before the timer, despite the restriction.", time: 180 },
+    { text: "The Master's Pleasure: Submissive must use **[Toys]** on the Master (if applicable) while Master uses **[Impact]** on them. Success: Master reaches their goal first.", time: 600 },
+    { text: "The Final Stand: Submissive stands at attention. Master uses the entire kit. Success: Submissive does not move a muscle until the Master gives the final kiss of release.", time: 600 }
+    ],
+    soft: [
+    { text: "The Breath Exchange: Master, sit so close that your breath warms the submissive's lips. Success: Submissive must match your breathing exactly for 3 minutes without touching you.", time: 180 },
+    { text: "The Feathered Whisper: Master, use **[Sensation]** (feathers/silk) to stroke the sub's face while whispering 3 things you admire about their submission. Success: No flickering of the eyelids.", time: 300 },
+    { text: "The Scent of Devotion: Master, apply your scent (cologne/perfume) to the sub's pulse points. Success: Submissive must describe the 'feeling' of the scent with **[Blindfolds]** on.", time: 240 },
+    { text: "The Skin-to-Skin Map: Master, trace your fingers slowly from the sub's ankle to their neck. Success: Submissive must 'follow' the touch mentally, describing where it is with eyes closed.", time: 360 },
+    { text: "The Heartbeat Pillow: Submissive rests their head on the Master's chest. Master uses **[Sensation]** (soft) on the sub's back. Success: Submissive must stay until their heartbeats align.", time: 480 },
+    { text: "The Heavy Limbs: Master, lift and move the submissive's arms/legs into various poses. Success: Submissive must be completely 'dead weight,' offering zero resistance or help.", time: 300 },
+    { text: "The Silent Adoration: Master, look into the sub's eyes for 4 minutes in total silence. Success: No looking away or giggling; only pure, vulnerable connection.", time: 240 },
+    { text: "The Pulse Sync: Master, hold the submissive's wrists. Success: Submissive must try to lower their heart rate to match the Master's calm rhythm.", time: 300 },
+    { text: "The Warmth Hold: Master, wrap your arms around the sub from behind. Success: Submissive must 'melt' into you, letting their head fall back onto your shoulder.", time: 420 },
+    { text: "The Breathless Kiss: Master, give a long, slow kiss that only breaks when the submissive 'begs' for air with a gentle squeeze of the hand. Success: Total surrender.", time: 180 },
+    { text: "The Silk Cocoon: Master, drape **[Sensation]** (silk/blankets) over the sub and bind them loosely with **[Restraints]**. Success: Submissive must stay in the 'nest' without moving.", time: 480 },
+    { text: "The Warm Oil Ritual: Master, use **[Sensation]** (warm oil) to massage the sub's palms and fingers. Success: Submissive must recount a favorite memory of the two of you.", time: 360 },
+    { text: "The Cooling Caress: Master, use **[Sensation]** (ice) to trace the collarbone, then immediately follow with a warm kiss. Success: No shivering or tensing of the shoulders.", time: 180 },
+    { text: "The Velvet Trace: Master, use a piece of clothing or **[Sensation]** to brush the sub's skin with the lightest possible touch. Success: Identify where the touch was lightest.", time: 240 },
+    { text: "The Hair Worship: Master, slowly brush or run fingers through the submissive's hair. Success: Submissive must keep their eyes closed and body limp.", time: 300 },
+    { text: "The Candlelight Glow: (Use LED). Master moves the light around the sub's body. Success: Submissive must describe the feeling of the 'warmth' where the light hits.", time: 240 },
+    { text: "The Soft/Hard Contrast: Master, apply a firm squeeze to the shoulder followed by a light feather-stroke. Success: Submissive must state which they prefer in the moment.", time: 180 },
+    { text: "The Nuzzling: Master, use your nose and lips to explore the sub's neck and ears. Success: Submissive must remain perfectly still, even if it tickles.", time: 300 },
+    { text: "The Blanket Bind: Master, wrap the sub in a soft blanket and use **[Restraints]** on the outside. Success: Submissive must fall into a state of 'deep relaxation'.", time: 600 },
+    { text: "The Tip-to-Toe Silk: Master, run a silk scarf from the toes all the way to the lips. Success: Submissive must open their mouth to 'catch' the silk at the end.", time: 240 },
+    { text: "The Slow-Motion Mirror: Master moves an arm slowly; submissive must mimic it with a 2-second delay. Success: Fluid, dance-like movement without breaks.", time: 300 },
+    { text: "The Master's Voice: Master tells a 5-minute story of a 'dream world'. Success: Submissive must keep their eyes closed and describe the 'color' of the story afterward.", time: 420 },
+    { text: "The Praise Trial: Master gives 10 specific compliments. Success: Submissive must respond 'I am grateful, Master' after each one without breaking eye contact.", time: 240 },
+    { text: "The Gentle Restraint: Master, hold the sub's wrists together using only your hands (no rope). Success: Submissive must not try to pull away, even if teased with **[Sensation]**.", time: 300 },
+    { text: "The Guided Touch: Master, take the sub's hand and guide it to touch your own face/body. Success: Submissive must move with total fluid grace.", time: 180 },
+    { text: "The Vulnerable Reveal: Submissive must explain one way they feel 'safe' in your arms. Success: Master feels the emotional honesty.", time: 300 },
+    { text: "The Eye-Contact Tease: Master uses **[Sensation]** while holding a deep gaze. Success: If the submissive blinks more than 3 times, the timer restarts.", time: 180 },
+    { text: "The Whisper Path: Master whispers instructions into one ear, then the other. Success: Submissive must follow the movements (e.g., 'tilt head left').", time: 240 },
+    { text: "The Finger-Tip Dance: Master and submissive touch only fingertips. Success: Move the hands together in the air without ever losing contact.", time: 300 },
+    { text: "The Slow Breath Count: Master, count to 10. Submissive must take exactly one full breath (in and out) for the duration of the count.", time: 180 },
+    { text: "The Humming Vibration: Master, place **[Toys]** on the sub's chest (over the heart) on the lowest setting. Success: Submissive must hum a low note that matches the vibration.", time: 240 },
+    { text: "The Slowest Edge: Master uses **[Toys]** on the lowest setting. Success: Submissive must reach a state of 'gentle arousal' without ever getting close to the brink.", time: 480 },
+    { text: "The Butterfly Vibration: Master, barely touch the sub with **[Toys]**, moving it like a butterfly. Success: No jumping or gasping; only calm acceptance.", time: 180 },
+    { text: "The Sensation Pulse: Master, use **[Sensation]** (fur) in rhythm with the submissive's heartbeat. Success: Describe the 'rhythm of the skin'.", time: 300 },
+    { text: "The Dual Softness: Master uses fur in one hand and silk in the other. Success: Submissive must identify which is which while wearing **[Blindfolds]**.", time: 240 },
+    { text: "The Warmth Anchor: Master, place a warm cloth (or your hand) on the sub's stomach. Success: Submissive must 'send' all their tension into that warm spot.", time: 360 },
+    { text: "The Eyelid Tease: Master, use the softest part of **[Sensation]** to brush over the sub's closed eyes. Success: No twitching of the eyelids.", time: 120 },
+    { text: "The Toy Lullaby: Master, use **[Toys]** on the sub's feet or legs to relax them. Success: Submissive must reach a state near-sleep.", time: 420 },
+    { text: "The Silk Bondage: Master, use silk scarves as **[Restraints]**. Success: Submissive must stay bound by the 'softness' rather than the strength of the tie.", time: 300 },
+    { text: "The Sensation Worship: Master chooses one body part to 'worship' for 5 minutes using only soft tools. Success: Submissive must remain in total 'bliss'.", time: 300 },
+    { text: "The Mirror Breath: Face each other. Breathe in as the Master breathes out. Success: 20 cycles of perfect 'circular breathing' together.", time: 300 },
+    { text: "The Silent Gratitude: Master, hold the sub's face. Success: Submissive must express 'Thank you' using only their eyes.", time: 120 },
+    { text: "The Melting Statue: Master, place your hands on the sub's shoulders. Success: Submissive must slowly 'melt' to the floor into a kneeling position.", time: 180 },
+    { text: "The Final Embrace: Master, hold the sub as tightly as possible without pain. Success: Submissive must sigh out all remaining tension.", time: 300 },
+    { text: "The Soft Word: Master whispers a 'trigger word' for relaxation. Success: Submissive must go limp instantly.", time: 120 },
+    { text: "The Trust Fall: Submissive sits with back to Master and leans back. Success: Total trust that the Master will catch and hold them.", time: 180 },
+    { text: "The Forehead Touch: Lean foreheads together. Success: Remain in this 'mind-link' for 3 minutes without moving.", time: 180 },
+    { text: "The Gentle Unbind: Master, slowly untie any **[Restraints]**, kissing each spot the rope touched. Success: Submissive must stay still until the last knot is gone.", time: 420 },
+    { text: "The Master's Peace: Submissive must give the Master a 5-minute massage using **[Sensation]**. Success: Master must feel completely relaxed.", time: 300 },
+    { text: "The Languid Coronation: Master places a final 'kiss of ownership' on the forehead. Success: The session ends in a state of perfect, soft peace.", time: 120 }
+    ],
+    tease: [
+    { text: "The Polar Edge: Master, use **[Toys]** on the submissive. Every time they approach the brink, stop and apply **[Sensation]** (ice). Success: Reach the edge 3 times without a 'thermal' slip.", time: 480 },
+    { text: "Waxing the Peak: Master, bring the submissive to the edge. Just before they peak, drip **[Sensation]** (warm wax) on their inner thigh. Success: Submissive must drop from the edge immediately upon the sensation of heat.", time: 360 },
+    { text: "The Breathless Tease: Master, perform oral or manual stimulation. Just as the submissive brinks, use **[Gags]** to muffle their reaction. Success: Submissive must not lose their rhythm or peak.", time: 420 },
+    { text: "The Cooling Down: Master, use **[Toys]** until the submissive is shaking. Remove the toy and blow cool air on the area. Success: Submissive must remain perfectly still during the 'cool down'.", time: 300 },
+    { text: "The Sensation Swap: Master, alternate between a rough **[Impact]** strike and a high-speed **[Toys]** pulse. Success: The submissive must identify which sensation is 'bringing them closer' to the edge.", time: 360 },
+    { text: "The Drip Feed: Master, use **[Sensation]** (warm oil) to slowly massage the genitals while the submissive is bound in **[Restraints]**. Success: Maintain a 'simmer' for 5 minutes without boiling over.", time: 600 },
+    { text: "The Ice Lock: Place **[Sensation]** (ice) directly on the genitals while **[Toys]** are active on a secondary zone. Success: Submissive must not climax despite the conflicting signals.", time: 240 },
+    { text: "The Friction Hold: Master, use a dry hand or rough fabric from **[Sensation]** to tease the submissive. Success: Submissive must 'beg' for lubrication to reach the edge, but it is denied.", time: 300 },
+    { text: "The Hot/Cold Blitz: Master, rapidly swap between ice and warm hands while **[Toys]** are at 50% power. Success: Reach the brink twice in 5 minutes.", time: 300 },
+    { text: "The Thermal Reset: Every time the submissive reaches the brink, they must plunge their own hands into a bowl of ice water. Success: Reset the arousal 3 times.", time: 420 },
+    { text: "The Remote Command: Master, place **[Toys]** on the submissive and stand 5 feet away. Success: The submissive must use their voice to tell the Master exactly how 'close' they are (1-10). They must stay at 9.", time: 480 },
+    { text: "The Counting Edge: Master, use **[Toys]**. The submissive must count backward from 100 out loud. Success: If they moan or lose count, the Master increases the vibration speed.", time: 360 },
+    { text: "The Red Light/Green Light: Master, use **[Toys]**. When you say 'Red Light', the submissive must freeze. Success: No movement or sound during 'Red Light' periods, even if on the brink.", time: 420 },
+    { text: "The Silent Peak: Apply **[Gags]**. Master uses **[Toys]** at maximum. Success: Submissive must reach the brink 3 times without making any sound that can be heard over the toy's motor.", time: 300 },
+    { text: "The Manual Override: Submissive must use **[Toys]** on themselves while Master holds their other hand. Success: Submissive must stop themselves exactly when the Master squeezes their hand.", time: 360 },
+    { text: "The Pulsing Trial: Master, set **[Toys]** to a 'pulse' mode. Success: Submissive must hold their breath during the vibration and only breathe during the 'off' moments.", time: 300 },
+    { text: "The Visual Tease: Submissive must watch themselves in a mirror while the Master uses **[Toys]** and **[Sensation]**. Success: Maintain eye contact with their own reflection until the brink.", time: 420 },
+    { text: "The Staccato Edge: Master, use **[Impact]** (light taps) to maintain the arousal level of **[Toys]**. Success: Submissive must stay at a '9' for 3 full minutes.", time: 180 },
+    { text: "The Command Climax Denial: Master, bring the submissive to the edge and then command them to 'Sit' or 'Kneel' immediately. Success: Compliance within 2 seconds of the brink.", time: 240 },
+    { text: "The Vibration Anchor: Master, tie **[Toys]** to the submissive using **[Restraints]**. Success: Submissive must navigate the room while the toy is active without peaking.", time: 480 },
+    { text: "The Ghost Touch: Apply **[Blindfolds]**. Master, use **[Sensation]** (feathers/silk) to tease, only using **[Toys]** for 5 seconds at a time. Success: Submissive must guess when the toy will return.", time: 360 },
+    { text: "The Anticipation: Master, describe in detail how you are going to use **[Toys]** while the submissive is bound. Success: Submissive must reach a 'simmer' purely from the Master's words.", time: 300 },
+    { text: "The Blind Brink: Apply **[Blindfolds]**. Master uses **[Toys]**. Success: Submissive must raise a hand 1 inch off the floor when they hit the brink, then lower it when they subside.", time: 420 },
+    { text: "The Sensory Overload: Apply **[Blindfolds]**, **[Gags]**, and loud music. Master uses **[Toys]**. Success: Submissive must not lose their composure during the 'blackout' tease.", time: 480 },
+    { text: "The Hidden Toy: Master, hide **[Toys]** under a blanket. Submissive must find it with their body and use it to reach the edge. Success: Reach the edge without using hands.", time: 360 },
+    { text: "The Mystery Sensation: Master uses **[Sensation]** (anything from the kit). Success: Submissive must identify the item while the Master uses **[Toys]** as a distraction.", time: 240 },
+    { text: "The Verbal Auction: Submissive must 'bid' for more time with **[Toys]** by offering 'tokens' (promises of future service). Success: Master must be satisfied with the 'bids'.", time: 300 },
+    { text: "The Rhythmic Tease: Master, tap a beat with **[Impact]**. Submissive must move their hips in time with the beat while **[Toys]** are active. Success: Do not break the rhythm.", time: 360 },
+    { text: "The Scented Edge: Use a specific scent (perfume/oil) from **[Sensation]**. Success: Submissive must reach the brink only when the scent is held to their nose.", time: 300 },
+    { text: "The Double Blind: Both players are blindfolded. Master teases the submissive with **[Toys]**. Success: Submissive must guide the Master's hand using only verbal cues.", time: 420 },
+    { text: "The Plank Brink: Submissive must hold a plank position while Master uses **[Toys]**. Success: Maintain the plank until the brink is reached twice.", time: 300 },
+    { text: "The Squat Tease: Submissive must hold a wall-squat. Master uses **[Sensation]** and **[Toys]**. Success: If the submissive's legs fail, the task is a failure.", time: 240 },
+    { text: "The Bound Arch: Submissive is on their back, hips arched. Master uses **[Toys]**. Success: The hips must not touch the floor until the Master gives the word.", time: 180 },
+    { text: "The Weighted Edge: Master, place a heavy object (or the kit) on the submissive's stomach while using **[Toys]**. Success: Maintain 'The Brink' under the pressure.", time: 360 },
+    { text: "The Butterfly Hold: Submissive lies with soles of feet together, knees out. Master uses **[Restraints]** to hold them there while teasing. Success: No closing the legs.", time: 420 },
+    { text: "The Stretching Brink: Master, put the submissive in a deep stretch. Use **[Sensation]** to keep them on the edge. Success: Do not pull away from the stretch.", time: 300 },
+    { text: "The Finger Strength: Submissive must hang from a door frame (or hold Master's wrists tight). Success: Reach the brink before their grip gives out.", time: 180 },
+    { text: "The Inverted Edge: Submissive's head hangs off the edge of the bed. Master uses **[Toys]**. Success: Reach the edge while the blood rushes to the head.", time: 240 },
+    { text: "The Crunched Brink: Submissive must hold a 'V-sit'. Master teases with **[Sensation]**. Success: Hold the core tension for the full duration.", time: 180 },
+    { text: "The Yoga Tease: Master puts submissive in a 'Downwards Dog'. Master uses **[Toys]** from behind. Success: Stay in the pose through the edge.", time: 300 },
+    { text: "The 10-Second Countdown: Master brings the submissive to the brink, then counts down from 10. Success: Submissive must peak exactly on 'Zero'—not a second before.", time: 300 },
+    { text: "The Permission Slip: Submissive is at the brink. They must ask 'May I, Master?' Success: Master says 'No'. Submissive must subside immediately.", time: 240 },
+    { text: "The Eye-Contact Lock: Master uses **[Toys]**. Success: If the submissive blinks or looks away from the Master's eyes, the toy is removed for 30 seconds.", time: 360 },
+    { text: "The Mirroring: Master performs the same motions on themselves (clothed) that they do to the submissive with **[Sensation]**. Success: Submissive must stay in sync with Master.", time: 480 },
+    { text: "The Master's Breath: Master uses only their breath and light whispers to bring the submissive to the brink while they are bound in **[Restraints]**. Success: Reach the edge.", time: 600 },
+    { text: "The Slowest Inch: Master moves **[Toys]** toward the submissive at 1 inch per minute. Success: Submissive must wait for the contact without moving toward it.", time: 300 },
+    { text: "The Heartbeat Match: Master, use **[Sensation]**. Success: Submissive must try to keep their heart rate calm (judged by Master's hand on chest) while being teased.", time: 420 },
+    { text: "The Ruined Reward: Master, bring the submissive to the edge and then stop everything and walk away for 60 seconds. Success: Submissive must remain in place, waiting.", time: 360 },
+    { text: "The Final Denial: Master brings the submissive to 5 consecutive brinks. Success: After the 5th, the submissive is put in **[Gags]** and **[Blindfolds]** for 'meditation'.", time: 600 },
+    { text: "The Coronation: Master uses everything (**[Toys]**, **[Impact]**, **[Sensation]**). Success: The submissive must reach the 'ultimate' brink and hold it for 30 seconds.", time: 600 }
+    ],
+    inner: [
+    { text: "The Self-Box: Submissive, use **[Restraints]** to bind your own wrists together behind your back. You must use a slipknot you can tighten by pulling with your teeth. Success: Wrists locked tight.", time: 300 },
+    { text: "The Hug of Solitude: Submissive, wrap **[Restraints]** around your torso and arms, pinning your elbows to your sides. Success: You must not be able to lift your arms away from your ribs.", time: 360 },
+    { text: "The Crossover: Submissive, tie your left wrist to your right ankle using **[Restraints]**. Success: Maintain a 'crouched' walk for 2 minutes without falling.", time: 240 },
+    { text: "The Self-Harness: Submissive, create a 'diaper' or 'chest' harness on your own body using **[Restraints]**. Success: Master must be unable to fit more than two fingers under the rope.", time: 480 },
+    { text: "The Waist Lock: Submissive, bind your wrists to your own waist cinch using **[Restraints]**. Success: Your hands must remain at hip level for the duration.", time: 300 },
+    { text: "The Behind-Neck Bind: Submissive, bind your wrists together and loop the cord over the back of your neck. Success: Keep your hands high behind your head.", time: 240 },
+    { text: "The Finger Web: Submissive, weave a thin length of **[Restraints]** between all ten of your fingers. Success: You must not be able to spread your fingers apart.", time: 180 },
+    { text: "The Shoulder Wrap: Submissive, wrap **[Restraints]** around your upper arms until they are pressed firmly against your back. Success: Shoulders must stay 'pinned'.", time: 300 },
+    { text: "The Elbow Knot: Submissive, tie your elbows together in front of your chest. Success: You must be able to hold **[Impact]** between your bound forearms.", time: 240 },
+    { text: "The Self-Tether: Submissive, tie one wrist to a heavy piece of furniture and the other to your own ankle. Success: Stay in the 'stretched' position.", time: 360 },
+    { text: "The Muted Submission: Submissive, apply **[Gags]** to yourself and secure them as tightly as possible. Success: You must not be able to make a clear vowel sound for the duration.", time: 240 },
+    { text: "The Blindfold Shadow: Submissive, apply **[Blindfolds]** to yourself. Using only touch, find and apply **[Restraints]** to your own ankles. Success: Ankles successfully bound in the dark.", time: 360 },
+    { text: "The Self-Tease: Submissive, use **[Toys]** on yourself while Master watches. You must stop the moment the Master raises a hand. Success: Absolute obedience to the visual cue.", time: 300 },
+    { text: "The Ice Endurance: Submissive, hold **[Sensation]** (ice) against your own inner thigh. You are not allowed to move it until it melts. Success: No flinching or shifting.", time: 240 },
+    { text: "The Wax Mark: Submissive, drip **[Sensation]** (warm wax) onto your own stomach in a straight line. Success: The line must be perfectly straight despite the heat.", time: 180 },
+    { text: "The Tactile Map: Submissive, apply **[Blindfolds]**. Use **[Sensation]** (fur/silk) to stroke your own body, naming every muscle group you touch. Success: No missed muscle groups.", time: 300 },
+    { text: "The Breath Lock: Submissive, apply **[Gags]** and then use **[Restraints]** to tie a line from the gag to your wrists. Success: Moving your hands must pull on the gag.", time: 360 },
+    { text: "The Vibration Anchor: Submissive, secure **[Toys]** to your own body using **[Restraints]**. Success: The toy must remain active and in place while you perform 10 squats.", time: 240 },
+    { text: "The Double Deprivation: Submissive, apply **[Blindfolds]** and **[Gags]** to yourself. Success: Remain perfectly still and silent until Master touches your shoulder.", time: 420 },
+    { text: "The Sensation Brush: Submissive, use **[Sensation]** to brush over your own skin. You must follow the exact path the Master describes verbally. Success: Perfect tracking.", time: 240 },
+    { text: "The Serpent's Coil: Submissive, wrap **[Restraints]** around your own legs from ankles to knees. Success: You must be able to 'crawl' like a snake to the Master's feet.", time: 300 },
+    { text: "The Toe Tie: Submissive, tie your own big toes together using a short length of **[Restraints]**. Success: Walk across the room without snapping the cord.", time: 240 },
+    { text: "The Knee Lock: Submissive, bind your own knees together while in a kneeling position. Success: You must be unable to stand up without Master's help.", time: 300 },
+    { text: "The Heel-to-Glute: Submissive, tie your own right ankle to your waist cinch so the heel is pressed to your glute. Success: Balance on one leg for 60 seconds.", time: 180 },
+    { text: "The Spread-Eagle Prep: Submissive, tie each of your ankles to a separate chair leg. Success: Stay in the wide-spread position while Master uses **[Impact]**.", time: 420 },
+    { text: "The Hop-Tie: Submissive, bind your ankles together with only 2 inches of slack. Success: Hop in a circle around the Master 5 times.", time: 180 },
+    { text: "The Floor Anchor: Submissive, tie your own wrists to your ankles in a 'ball' shape. Success: Roll onto your side and stay there without struggling.", time: 300 },
+    { text: "The Thigh Cinch: Submissive, wrap **[Restraints]** around your upper thighs as tight as possible. Success: Your stride must be shortened to less than 6 inches.", time: 240 },
+    { text: "The Shin Bind: Submissive, tie a length of **[Restraints]** tightly around your shins. Success: You must be able to feel the rope with every step you take.", time: 180 },
+    { text: "The Long-Line Self: Submissive, tie a 6-foot length of **[Restraints]** to your own neck and the other end to your ankles. Success: You must keep your back arched to keep the line taut.", time: 360 },
+    { text: "The Self-Correction: Submissive, deliver 5 strikes of **[Impact]** to your own thigh. Success: The strikes must be firm enough to leave a 'glow' that Master approves of.", time: 120 },
+    { text: "The Counting Gag: Submissive, apply **[Gags]**. You must count from 1 to 50 in your head, nodding every 10 numbers. Success: Master times you for accuracy.", time: 180 },
+    { text: "The Steady Hand: Submissive, hold **[Impact]** at arm's length. Success: No shaking or dipping of the tool for 2 full minutes.", time: 120 },
+    { text: "The Pattern Drip: Submissive, use **[Sensation]** (wax) to drip 5 'dots' on each arm. Success: The dots must be symmetrical on both sides.", time: 240 },
+    { text: "The Restraint Knot-Work: Submissive, tie 10 knots in a piece of **[Restraints]** using only one hand. Success: All knots must be distinct and tight.", time: 300 },
+    { text: "The Blindfold Sorter: Master places 3 items from the kit in front of you. Submissive, apply **[Blindfolds]** and identify them by touch. Success: 3/3 correct.", time: 180 },
+    { text: "The Toy Edge: Submissive, use **[Toys]** on yourself to reach the '9/10' brink. Success: You must stop yourself without Master saying a word.", time: 360 },
+    { text: "The Mirror Command: Submissive, look in the mirror and apply **[Restraints]** to your neck. Success: The knot must be centered and aesthetically pleasing.", time: 240 },
+    { text: "The Vocal Silence: Submissive, apply **[Gags]**. You must 'describe' your current feeling using only hand gestures. Success: Master must understand your 'message'.", time: 180 },
+    { text: "The Inner Pillar: Submissive, stand at attention with **[Restraints]** draped over your head. Success: Do not let the rope fall for 3 minutes.", time: 180 },
+    { text: "The Mummy Wrap: Submissive, wrap as much **[Restraints]** as possible around your own torso and arms. Success: You must look like a 'cocoon' of rope.", time: 600 },
+    { text: "The Blind Self-Gag: Submissive, apply **[Blindfolds]** first, then find and apply **[Gags]**. Success: Secure fit without being able to see.", time: 240 },
+    { text: "The Final Knot: Submissive, tie your wrists behind your back using a 'karabiner' or a pre-set loop. Success: You are now fully dependent on Master for release.", time: 300 },
+    { text: "The Sensory Cage: Submissive, apply **[Blindfolds]**, **[Gags]**, and **[Restraints]** (ankles) to yourself. Success: Complete the 'set' in under 3 minutes.", time: 180 },
+    { text: "The Toy Sentinel: Submissive, place **[Toys]** on a table. You must lean your body against the vibration without using hands. Success: Maintain contact for 3 minutes.", time: 180 },
+    { text: "The Self-Restricted Walk: Submissive, bind your own wrists to your knees. Success: Walk 5 steps in this 'compact' position.", time: 240 },
+    { text: "The Weighted Inner: Submissive, hold **[Impact]** in your mouth (by the handle) while your hands are bound. Success: Do not drop the tool.", time: 180 },
+    { text: "The Labyrinth: Submissive, weave **[Restraints]** through your belt loops and around your thighs. Success: A complex web that hinders all fast movement.", time: 420 },
+    { text: "The Cold Mirror: Submissive, hold **[Sensation]** (ice) to your lips while watching yourself in the mirror. Success: No pulling away from the cold.", time: 120 },
+    { text: "The Submission Absolute: Submissive, perform all the above: apply **[Blindfolds]**, **[Gags]**, and **[Restraints]** until you are a 'Gilded Cage' of your own making.", time: 600 }
+};
+/** CORE ENGINE **/
+function goToInventory() {
+    state.p1.name = document.getElementById('p1-name').value || "Player 1";
+    state.p1.gender = document.getElementById('p1-gender').value;
+    state.p2.name = document.getElementById('p2-name').value || "Player 2";
+    state.p2.gender = document.getElementById('p2-gender').value;
+    state.maxRounds = parseInt(document.getElementById('max-rounds').value) || 15;
+    saveAll();
+    renderInv();
+    document.getElementById('setup-page').classList.remove('active');
+    document.getElementById('inventory-page').classList.add('active');
+}
+
+function renderInv() {
+    const container = document.getElementById('inventory-container');
+    container.innerHTML = "";
+    for(let cat in state.inventory) {
+        let h = `<div class="item-list"><h3>${catNames[cat]}</h3><div id="list-${cat}">`;
+        state.inventory[cat].forEach(i => {
+            h += `<div class="inventory-item"><span>${i}</span><span class="delete-btn" onclick="removeItem('${cat}', '${i}')">×</span></div>`;
+        });
+        h += `</div><input type="text" id="add-${cat}" placeholder="Add..." onkeydown="if(event.key==='Enter') addItem('${cat}')"></div>`;
+        container.innerHTML += h;
+    }
+}
+
+function addItem(cat) {
+    let val = document.getElementById(`add-${cat}`).value;
+    if(!val) return;
+    state.inventory[cat].push(val);
+    saveAll();
+    renderInv();
+}
+
+function removeItem(cat, val) {
+    state.inventory[cat] = state.inventory[cat].filter(i => i !== val);
+    saveAll();
+    renderInv();
+}
+
+function startGame() {
+    state.masterIdx = Math.random() > 0.5 ? 0 : 1;
+    state.subIdx = state.masterIdx === 0 ? 1 : 0;
+    const rt = document.getElementById('realm-toggles');
+    rt.innerHTML = "";
+    for(let key in realmNames) {
+        rt.innerHTML += `<label><input type="checkbox" class="realm-box" value="${key}" checked> ${realmNames[key]}</label>`;
+    }
+    updateUI();
+    document.getElementById('inventory-page').classList.remove('active');
+    document.getElementById('game-page').classList.add('active');
+}
+
+function updateUI() {
+    document.getElementById('round-display').innerText = `Round: ${state.currentRound}/${state.maxRounds}`;
+    document.getElementById('score-display').innerText = `${state.p1.name}: ${state.p1.score} | ${state.p2.name}: ${state.p2.score}`;
+    const master = state.masterIdx === 0 ? state.p1 : state.p2;
+    const sub = state.subIdx === 0 ? state.p1 : state.p2;
+    document.getElementById('role-display').innerText = `Master: ${master.name} | Sub: ${sub.name}`;
+}
+
+function drawTask() {
+    clearInterval(state.timer);
+    const realms = Array.from(document.querySelectorAll('.realm-box:checked')).map(b => b.value);
+    if(realms.length === 0) return alert("Select a realm.");
+    const r = realms[Math.floor(Math.random() * realms.length)];
+    const pool = taskDatabase[r];
+    let t = pool[Math.floor(Math.random() * pool.length)];
+    let text = t.text;
+    for(let cat in catNames) {
+        let items = state.inventory[cat];
+        let item = items[Math.floor(Math.random() * items.length)];
+        text = text.replace(`[${cat}]`, `<b style="color:var(--gold)">${item}</b>`);
+    }
+    state.currentTask = { ...t, text: text };
+    document.getElementById('task-desc').innerHTML = text;
+    document.getElementById('timer-display').innerText = format(t.time);
+    document.getElementById('master-choice-ui').style.display = 'none';
+    document.getElementById('task-ui').style.display = 'block';
+    document.getElementById('start-btn').style.display = 'block';
+    document.getElementById('resolve-controls').style.display = 'none';
+}
+
+function startTimer() {
+    let s = state.currentTask.time;
+    document.getElementById('start-btn').style.display = 'none';
+    document.getElementById('resolve-controls').style.display = 'flex';
+    state.timer = setInterval(() => {
+        s--;
+        document.getElementById('timer-display').innerText = format(s);
+        if(s <= 0) { clearInterval(state.timer); document.getElementById('snd-whip').play(); }
+    }, 1000);
+}
+
+function resolveTask(success) {
+    clearInterval(state.timer);
+    if(success) {
+        if(state.subIdx === 0) state.p1.score++; else state.p2.score++;
+        let t = state.masterIdx; state.masterIdx = state.subIdx; state.subIdx = t;
+    } else { if(state.subIdx === 0) state.p1.score--; else state.p2.score--; }
+    state.currentRound++;
+    if(state.currentRound > state.maxRounds) finish();
+    else { document.getElementById('task-ui').style.display = 'none'; document.getElementById('master-choice-ui').style.display = 'block'; updateUI(); }
+}
+
+function triggerSafeword() { location.reload(); }
+
+function finish() {
+    document.getElementById('game-page').style.display = 'none';
+    document.getElementById('final-page').classList.add('active');
+    const winner = state.p1.score >= state.p2.score ? state.p1 : state.p2;
+    document.getElementById('winner-announcement').innerText = `${winner.name.toUpperCase()} IS THE VICTOR`;
+    
+    let prize = grandPrizes[Math.floor(Math.random() * grandPrizes.length)];
+    let text = prize.text;
+    for(let cat in catNames) {
+        let items = state.inventory[cat];
+        let item = items[Math.floor(Math.random() * items.length)];
+        text = text.replace(`[${cat}]`, `<b style="color:var(--gold)">${item}</b>`);
+    }
+    document.getElementById('grand-prize-desc').innerHTML = text;
+}
+
+function resetGame() {
+    state.currentRound = 1;
+    state.p1.score = 0;
+    state.p2.score = 0;
+    saveAll();
+    location.reload();
+}
+
+function format(s) { let m = Math.floor(s/60); let rs = s%60; return `${m}:${rs < 10 ? '0'+rs : rs}`; }
+</script>
+</body>
+</html>
